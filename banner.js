@@ -136,6 +136,12 @@
     });
   }
 
+  // A soft radial blob, drawn once and reused: far cheaper than a fresh gradient every frame
+  function blobSprite(col) {
+    return cached(`blob|${col.map(v => v | 0).join()}`, 128, 128, (g, w, h) => {
+      const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, rgb(col, 1)); gr.addColorStop(1, rgb(col, 0)); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    });
+  }
   function bezier(p0, p1, p2, p3, n = 40) {
     const pts = [];
     for (let i = 0; i <= n; i++) { const t = i / n, u = 1 - t; pts.push([u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0], u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1]]); }
@@ -144,10 +150,11 @@
 
   // ================= the banner =================
   class Banner {
-    constructor(settings) { this.set(settings); }
+    constructor(settings, { scale = 2 } = {}) { this.scale = scale; this.set(settings); }
     set(s) {
       this.s = Object.assign({}, DEFAULTS, s);
-      this.R = 2; this.W = this.s.width * this.R; this.H = this.s.height * this.R;
+      this.R = this.scale; this.W = this.s.width * this.R; this.H = this.s.height * this.R;
+      this.sheenCanvas = null; this.sunLayer = null;
       this.off = document.createElement('canvas'); this.off.width = this.W; this.off.height = this.H;
       this.ctx = this.off.getContext('2d');
       this.buildScene(); this.textLayer = null;
@@ -324,8 +331,8 @@
       const wind = Math.sin(t * TAU) * s.wind;
       ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.filter = 'none';
       ctx.drawImage(this.bg, 0, 0);
-      if (s.texture === 'fog') { ctx.globalCompositeOperation = 'lighter'; for (const f of this.fogs) { const x = ((f.x + t * 0.35 * f.sp) % 1) * (W + 2 * f.r) - f.r, y = f.y * H + Math.sin(t * TAU + f.ph) * 5 * R; const gr = ctx.createRadialGradient(x, y, 0, x, y, f.r); gr.addColorStop(0, rgb(this.fogTint, f.a * s.textureStrength)); gr.addColorStop(1, rgb(this.fogTint, 0)); ctx.fillStyle = gr; ctx.fillRect(x - f.r, y - f.r, f.r * 2, f.r * 2); } ctx.globalCompositeOperation = 'source-over'; }
-      if (s.dapple) { ctx.globalCompositeOperation = 'lighter'; const c = mix(this.fogTint, [255, 255, 255], 0.3); for (const d of this.dapples) { const x = ((d.x + t * 0.5 * d.sp) % 1) * (W + 2 * d.r) - d.r, y = d.y * H + Math.sin(t * TAU + d.ph) * 6 * R; const gr = ctx.createRadialGradient(x, y, 0, x, y, d.r); gr.addColorStop(0, rgb(c, d.a)); gr.addColorStop(1, rgb(c, 0)); ctx.fillStyle = gr; ctx.fillRect(x - d.r, y - d.r, d.r * 2, d.r * 2); } ctx.globalCompositeOperation = 'source-over'; }
+      if (s.texture === 'fog') { ctx.globalCompositeOperation = 'lighter'; const spr = blobSprite(this.fogTint); for (const f of this.fogs) { const x = ((f.x + t * 0.35 * f.sp) % 1) * (W + 2 * f.r) - f.r, y = f.y * H + Math.sin(t * TAU + f.ph) * 5 * R; ctx.globalAlpha = f.a * s.textureStrength; ctx.drawImage(spr, x - f.r, y - f.r, f.r * 2, f.r * 2); } ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+      if (s.dapple) { ctx.globalCompositeOperation = 'lighter'; const spr = blobSprite(mix(this.fogTint, [255, 255, 255], 0.3)); for (const d of this.dapples) { const x = ((d.x + t * 0.5 * d.sp) % 1) * (W + 2 * d.r) - d.r, y = d.y * H + Math.sin(t * TAU + d.ph) * 6 * R; ctx.globalAlpha = d.a; ctx.drawImage(spr, x - d.r, y - d.r, d.r * 2, d.r * 2); } ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
       ctx.drawImage(this.vig, 0, 0);
       // lightning
       if (this.bolts.length) {
@@ -339,14 +346,22 @@
       // sun
       if (s.sun) {
         const sx = s.sunSide === 'right' ? W - 16 * R : 16 * R, sy = -10 * R, sc = hex2rgb(s.sunColor), k = s.sunStrength;
+        if (!this.sunLayer || this.sunKey !== `${s.sunSide}|${s.sunColor}|${k}`) {
+          this.sunKey = `${s.sunSide}|${s.sunColor}|${k}`;
+          const L = document.createElement('canvas'); L.width = W; L.height = H; const g = L.getContext('2d');
+          const big = g.createRadialGradient(sx, sy, 0, sx, sy, 330 * R); big.addColorStop(0, rgb(sc, 0.45 * k)); big.addColorStop(0.25, rgb(sc, 0.12 * k)); big.addColorStop(1, rgb(sc, 0)); g.fillStyle = big; g.fillRect(0, 0, W, H);
+          const core = g.createRadialGradient(sx, sy, 0, sx, sy, 60 * R); core.addColorStop(0, rgb([255, 255, 255], 0.95 * k)); core.addColorStop(0.2, rgb(sc, 0.6 * k)); core.addColorStop(1, rgb(sc, 0)); g.fillStyle = core; g.fillRect(sx - 60 * R, sy - 60 * R, 120 * R, 120 * R);
+          const streak = g.createLinearGradient(sx - 340 * R, 0, sx + 340 * R, 0); streak.addColorStop(0, rgb(sc, 0)); streak.addColorStop(0.5, rgb(sc, 0.5 * k)); streak.addColorStop(1, rgb(sc, 0)); g.fillStyle = streak; g.fillRect(sx - 340 * R, sy + 15 * R, 680 * R, 2 * R);
+          this.sunLayer = L;
+          // rays drawn once into a square sprite, rotated per frame
+          const RS = 760 * R, rays = document.createElement('canvas'); rays.width = rays.height = RS; const rg = rays.getContext('2d'); rg.translate(RS / 2, RS / 2);
+          for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU, len = (260 + 120 * Math.sin(i * 2.3)) * R, w = 0.07 + 0.04 * Math.sin(i * 1.7); const gr = rg.createLinearGradient(0, 0, Math.cos(a) * len, Math.sin(a) * len); gr.addColorStop(0, rgb(sc, 0.16 * k)); gr.addColorStop(1, rgb(sc, 0)); rg.fillStyle = gr; rg.beginPath(); rg.moveTo(0, 0); rg.lineTo(Math.cos(a - w) * len, Math.sin(a - w) * len); rg.lineTo(Math.cos(a + w) * len, Math.sin(a + w) * len); rg.closePath(); rg.fill(); }
+          this.sunRays = rays;
+        }
         ctx.globalCompositeOperation = 'lighter';
-        const big = ctx.createRadialGradient(sx, sy, 0, sx, sy, 330 * R); big.addColorStop(0, rgb(sc, 0.45 * k)); big.addColorStop(0.25, rgb(sc, 0.12 * k)); big.addColorStop(1, rgb(sc, 0)); ctx.fillStyle = big; ctx.fillRect(0, 0, W, H);
-        ctx.save(); ctx.translate(sx, sy); ctx.rotate(t * TAU / 8);
-        for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU, len = (260 + 120 * Math.sin(i * 2.3 + t * TAU)) * R, w = 0.07 + 0.04 * Math.sin(i * 1.7 - t * TAU); const gr = ctx.createLinearGradient(0, 0, Math.cos(a) * len, Math.sin(a) * len); gr.addColorStop(0, rgb(sc, 0.16 * k)); gr.addColorStop(1, rgb(sc, 0)); ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a - w) * len, Math.sin(a - w) * len); ctx.lineTo(Math.cos(a + w) * len, Math.sin(a + w) * len); ctx.closePath(); ctx.fill(); }
-        ctx.restore();
-        const core = ctx.createRadialGradient(sx, sy, 0, sx, sy, 60 * R); core.addColorStop(0, rgb([255, 255, 255], 0.95 * k)); core.addColorStop(0.2, rgb(sc, 0.6 * k)); core.addColorStop(1, rgb(sc, 0)); ctx.fillStyle = core; ctx.fillRect(sx - 60 * R, sy - 60 * R, 120 * R, 120 * R);
-        const streak = ctx.createLinearGradient(sx - 340 * R, 0, sx + 340 * R, 0); streak.addColorStop(0, rgb(sc, 0)); streak.addColorStop(0.5, rgb(sc, 0.5 * k)); streak.addColorStop(1, rgb(sc, 0)); ctx.fillStyle = streak; ctx.fillRect(sx - 340 * R, sy + 15 * R, 680 * R, 2 * R);
-        ctx.globalCompositeOperation = 'source-over';
+        ctx.drawImage(this.sunLayer, 0, 0);
+        ctx.save(); ctx.translate(sx, sy); ctx.rotate(t * TAU / 8); ctx.globalAlpha = 0.85 + 0.15 * Math.sin(t * TAU); ctx.drawImage(this.sunRays, -this.sunRays.width / 2, -this.sunRays.height / 2); ctx.restore();
+        ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
       }
       // particles behind the text (far ones)
       this.drawParticles(t, p => p.depth < 0.95);
@@ -357,7 +372,8 @@
       else if (s.anim === 'flicker' && s.fill === 'neon') { ctx.globalAlpha = (Math.sin(t * TAU * 7) > 0.92 || Math.sin(t * TAU * 13 + 2) > 0.97) ? 0.55 : 1; ctx.drawImage(this.textLayer, 0, 0); ctx.globalAlpha = 1; }
       else ctx.drawImage(this.textLayer, 0, 0);
       if (s.anim === 'sheen' || s.anim === 'shimmer') {
-        const band = document.createElement('canvas'); band.width = W; band.height = H; const bc = band.getContext('2d');
+        if (!this.sheenCanvas) { this.sheenCanvas = document.createElement('canvas'); this.sheenCanvas.width = W; this.sheenCanvas.height = H; }
+        const band = this.sheenCanvas, bc = band.getContext('2d'); bc.setTransform(1, 0, 0, 1, 0, 0); bc.globalCompositeOperation = 'source-over'; bc.clearRect(0, 0, W, H);
         if (s.anim === 'sheen') { const sx = -300 * R + (W + 600 * R) * t; const gr = bc.createLinearGradient(sx - 60 * R, 0, sx + 60 * R, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,240,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); bc.fillStyle = gr; bc.transform(1, 0, -0.5, 1, H * 0.25, 0); bc.fillRect(-W, -H, W * 3, H * 3); }
         else { for (let i = 0; i < 4; i++) { const sx = ((t + i / 4) % 1) * (W + 200 * R) - 100 * R; const gr = bc.createLinearGradient(sx - 40 * R, 0, sx + 40 * R, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.25)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); bc.fillStyle = gr; bc.fillRect(0, 0, W, H); } }
         bc.globalCompositeOperation = 'destination-in'; bc.drawImage(this.faceMask, 0, 0);
@@ -412,30 +428,41 @@
         if (p.glow) ctx.globalCompositeOperation = 'lighter';
         const sc = p.scale * (p.depth < 0.95 ? 0.85 : 1);
         if (p.flap) ctx.scale(sc, sc * (0.5 + 0.5 * Math.abs(Math.sin(t * TAU * 6 + p.ph)))); else ctx.scale(sc, sc);
-        if (p.depth < 0.8) ctx.filter = `blur(${(0.8 - p.depth) * 3 * R}px)`;
-        ctx.shadowColor = 'rgba(0,0,0,0.4)'; ctx.shadowBlur = 3 * R; ctx.shadowOffsetX = -2 * R; ctx.shadowOffsetY = 3 * R;
-        ctx.drawImage(p.spr, -p.spr.width / 2, -p.spr.height / 2);
+        const spr = p.baked || (p.baked = bake(p.spr, p.depth, R, p.glow));
+        ctx.drawImage(spr, -spr.width / 2, -spr.height / 2);
         ctx.restore();
       }
     }
 
     drawBranch(pts, leaves, t, width, shadow, alpha) {
       const { ctx, R } = this;
-      ctx.save(); ctx.globalAlpha = alpha; ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 3 * R; ctx.shadowOffsetX = -shadow * R; ctx.shadowOffsetY = shadow * R;
-      ctx.strokeStyle = '#2c3c1c'; ctx.lineCap = 'round';
-      for (let i = 0; i < pts.length - 1; i++) { ctx.lineWidth = Math.max(1.5, width * (1 - i / pts.length)) * R; ctx.beginPath(); ctx.moveTo(pts[i][0], pts[i][1]); ctx.lineTo(pts[i + 1][0], pts[i + 1][1]); ctx.stroke(); }
-      ctx.shadowColor = 'transparent';
+      ctx.save(); ctx.globalAlpha = alpha; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      // one soft shadow pass for the whole stem, then the tapered stem without shadows (cheap)
+      ctx.save(); ctx.translate(-shadow * R, shadow * R); ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = width * 0.8 * R; ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (const q of pts) ctx.lineTo(q[0], q[1]); ctx.stroke(); ctx.restore();
+      ctx.strokeStyle = '#2c3c1c';
+      for (let i = 0; i < pts.length - 1; i += 2) { ctx.lineWidth = Math.max(1.5, width * (1 - i / pts.length)) * R; ctx.beginPath(); ctx.moveTo(pts[i][0], pts[i][1]); ctx.lineTo(pts[Math.min(pts.length - 1, i + 2)][0], pts[Math.min(pts.length - 1, i + 2)][1]); ctx.stroke(); }
       for (const L of leaves) {
         const i = Math.round(L.t * (pts.length - 1)); const [x, y] = pts[i]; const n = pts[Math.min(pts.length - 1, i + 1)];
         const a = Math.atan2(-(n[1] - y), n[0] - x), flutter = 0.12 * Math.sin(t * TAU * 2 + L.ph), angle = a + L.side * 0.95 + L.tilt + flutter, r = L.size * 0.1 * R;
+        const spr = L.baked || (L.baked = bake(L.spr, 1, R, false));
         ctx.save(); ctx.translate(x + Math.cos(angle) * r, y - Math.sin(angle) * r); ctx.rotate(-angle);
-        ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = shadow * R; ctx.shadowOffsetX = -shadow * R * 0.6; ctx.shadowOffsetY = shadow * R;
-        ctx.drawImage(L.spr, -L.spr.width * 0.05, -L.spr.height / 2); ctx.restore();
+        ctx.drawImage(spr, -L.spr.width * 0.05 - 8 * R, -spr.height / 2); ctx.restore();
       }
       ctx.restore();
     }
   }
   const wind2 = (t, w, R) => Math.sin(t * TAU) * w * 4 * R;
+  // Pre-renders a particle with its soft shadow and depth-of-field blur, so each frame is a single drawImage
+  const bakeCache = new Map();
+  function bake(spr, depth, R, glow) {
+    const key = `${spr.width}x${spr.height}|${Math.round(depth * 10)}|${glow ? 1 : 0}|${R}`;
+    const inner = bakeCache.get(spr) || new Map(); bakeCache.set(spr, inner);
+    if (inner.has(key)) return inner.get(key);
+    const pad = 8 * R, c = document.createElement('canvas'); c.width = spr.width + pad * 2; c.height = spr.height + pad * 2; const g = c.getContext('2d');
+    if (depth < 0.8) g.filter = `blur(${(0.8 - depth) * 3 * R}px)`;
+    if (!glow) { g.shadowColor = 'rgba(0,0,0,0.4)'; g.shadowBlur = 3 * R; g.shadowOffsetX = -2 * R; g.shadowOffsetY = 3 * R; }
+    g.drawImage(spr, pad, pad); inner.set(key, c); return c;
+  }
 
   global.BannerKit = { Banner, DEFAULTS, METALS, PARTICLES, TEXTURES };
 })(window);

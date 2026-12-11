@@ -329,7 +329,7 @@
       const sv = document.querySelector(`.val[data-for="${id}"]`); if (sv) sv.textContent = v + (id === 'seconds' ? 's' : '');
       if (id === 'font') loadFont(v).then(() => rebuild(true));
       else if (id === 'width' || id === 'height') rebuild(false, true);
-      else if (live.has(id)) { banner.s[id] = v; if (id === 'glowColor') rebuild(true); }
+      else if (live.has(id)) { banner.s[id] = v; lastFrame = -1; if (id === 'glowColor') rebuild(true); }
       else rebuild(textOnly.has(id));
       if (id === 'hero' || id === 'heroSide') sync();
     });
@@ -360,14 +360,22 @@
   // ---------- rendering ----------
   const canvas = $('preview');
   async function loadFont(name) { try { await document.fonts.load(`72px "${name}"`); } catch {} }
+  const previewScale = () => (window.devicePixelRatio > 1.5 && canvas.getBoundingClientRect().width >= S.width * 0.9 && S.width * S.height <= 200000) ? 2 : 1;
   function rebuild(textOnlyChange = false, resize = false) {
     clearTimeout(rebuildTimer);
-    rebuildTimer = setTimeout(() => { if (resize) { canvas.width = S.width; canvas.height = S.height; } banner = new Banner(S); save(); }, textOnlyChange ? 60 : 20);
+    rebuildTimer = setTimeout(() => { if (resize) { canvas.width = S.width; canvas.height = S.height; } banner = new Banner(S, { scale: previewScale() }); lastFrame = -1; save(); }, textOnlyChange ? 60 : 20);
   }
+  let lastFrame = -1;
   function frame(now) {
-    if (banner) { if (playing) lastT = ((now - t0) / 1000 / S.seconds) % 1; try { banner.render(canvas, lastT); } catch (e) { console.error(e); } }
+    if (banner) {
+      if (playing) lastT = ((now - t0) / 1000 / S.seconds) % 1;
+      // only redraw when the banner's own frame changes (25 fps instead of the screen's 60–120)
+      const fi = Math.floor(lastT * S.fps * S.seconds);
+      if (fi !== lastFrame || !playing) { lastFrame = fi; try { banner.render(canvas, lastT); } catch (e) { console.error(e); } }
+    }
     requestAnimationFrame(frame);
   }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) t0 = performance.now() - lastT * S.seconds * 1000; });
   $('play').onclick = () => { playing = !playing; if (playing) t0 = performance.now() - lastT * S.seconds * 1000; $('play').textContent = playing ? '⏸ Pause' : '▶ Play'; };
 
   // ---------- export ----------
@@ -381,7 +389,7 @@
   const resume = () => { playing = true; t0 = performance.now(); $('play').textContent = '⏸ Pause'; };
 
   async function renderGif(settings, onProgress) {
-    const b = new Banner(settings); const frames = Math.round(settings.fps * settings.seconds);
+    const b = new Banner(settings, { scale: 2 }); const frames = Math.round(settings.fps * settings.seconds);
     const off = document.createElement('canvas'); off.width = settings.width; off.height = settings.height;
     const enc = new GifEncoder(settings.width, settings.height, { colors: 255, dither: $('dither').checked, delayMs: 1000 / settings.fps });
     for (let i = 0; i < frames; i++) { b.render(off, i / frames); enc.addFrame(off.getContext('2d').getImageData(0, 0, settings.width, settings.height)); if (i % 4 === 0) { onProgress?.(i / frames * 0.5); await sleep(0); } }
@@ -404,7 +412,8 @@
     const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6_000_000 }); const chunks = []; rec.ondataavailable = e => chunks.push(e.data);
     const done = new Promise(r => rec.onstop = r); rec.start();
     const frames = Math.round(S.fps * S.seconds) * 2; say('Recording video…'); progress(0);
-    for (let i = 0; i < frames; i++) { banner.render(off, (i / (frames / 2)) % 1); track.requestFrame?.(); progress(i / frames); await sleep(1000 / S.fps); }
+    const hi = new Banner(S, { scale: 2 });
+    for (let i = 0; i < frames; i++) { hi.render(off, (i / (frames / 2)) % 1); track.requestFrame?.(); progress(i / frames); await sleep(1000 / S.fps); }
     rec.stop(); await done;
     const blob = new Blob(chunks, { type: 'video/webm' }); download(blob, `${slug(S.text)}.webm`);
     say(`Done — ${(blob.size / 1024 / 1024).toFixed(2)} MB WebM.`); progress(null); busy(false); resume();
