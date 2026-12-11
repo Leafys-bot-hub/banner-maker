@@ -406,7 +406,7 @@
         if (s.corners) { const L = 22 * R; ctx.lineWidth = 3 * R; for (const [cx, cy, sx, sy] of [[inset, inset, 1, 1], [W - inset, inset, -1, 1], [inset, H - inset, 1, -1], [W - inset, H - inset, -1, -1]]) { ctx.beginPath(); ctx.moveTo(cx, cy + sy * L); ctx.lineTo(cx, cy); ctx.lineTo(cx + sx * L, cy); ctx.stroke(); } }
         ctx.restore();
       }
-      const tg = target.getContext('2d'); tg.clearRect(0, 0, target.width, target.height); tg.drawImage(this.off, 0, 0, target.width, target.height);
+      const tg = target.getContext('2d'); tg.imageSmoothingEnabled = true; tg.imageSmoothingQuality = 'high'; tg.clearRect(0, 0, target.width, target.height); tg.drawImage(this.off, 0, 0, target.width, target.height);
     }
 
     drawParticles(t, filter) {

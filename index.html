@@ -194,7 +194,9 @@
       </div>
       <div class="field"><label>Loop length</label><input type="range" id="seconds" min="1" max="6" step="0.2"><span class="val" data-for="seconds">s</span></div>
       <div class="field"><label>Frame rate</label><input type="range" id="fps" min="8" max="30" step="1"><span class="val" data-for="fps"></span></div>
+      <div class="field"><label>GIF quality</label><div class="seg" id="qualitySeg"><button data-v="fast">Fast</button><button data-v="best" class="on">Best</button><button data-v="ultra">Ultra</button></div><span></span></div>
       <label class="switch"><input type="checkbox" id="dither" checked><span></span>Dither the GIF (smoother gradients, bigger file)</label>
+      <p class="help" id="qualityHelp">Fast: quickest, a little rough, smallest files. Best: double-size drawing and dithering. Ultra: triple-size drawing, a refined palette and finer dithering — the smoothest gold and edges, about twice as slow as Best.</p>
       <p class="help">Discord shows channel banners up to 900 px wide and plays GIFs up to a few MB. 900 × 120 is the classic header size; 960 × 540 is a server banner.</p>
     </div>
   </details>
@@ -329,7 +331,7 @@
       const sv = document.querySelector(`.val[data-for="${id}"]`); if (sv) sv.textContent = v + (id === 'seconds' ? 's' : '');
       if (id === 'font') loadFont(v).then(() => rebuild(true));
       else if (id === 'width' || id === 'height') rebuild(false, true);
-      else if (live.has(id)) { banner.s[id] = v; lastFrame = -1; if (id === 'glowColor') rebuild(true); }
+      else if (live.has(id)) { banner.s[id] = v; dirty = true; if (id === 'glowColor') rebuild(true); }
       else rebuild(textOnly.has(id));
       if (id === 'hero' || id === 'heroSide') sync();
     });
@@ -363,15 +365,16 @@
   const previewScale = () => (window.devicePixelRatio > 1.5 && canvas.getBoundingClientRect().width >= S.width * 0.9 && S.width * S.height <= 200000) ? 2 : 1;
   function rebuild(textOnlyChange = false, resize = false) {
     clearTimeout(rebuildTimer);
-    rebuildTimer = setTimeout(() => { if (resize) { canvas.width = S.width; canvas.height = S.height; } banner = new Banner(S, { scale: previewScale() }); lastFrame = -1; save(); }, textOnlyChange ? 60 : 20);
+    rebuildTimer = setTimeout(() => { if (resize) { canvas.width = S.width; canvas.height = S.height; } banner = new Banner(S, { scale: previewScale() }); dirty = true; save(); }, textOnlyChange ? 60 : 20);
   }
-  let lastFrame = -1;
+  let lastFrame = -1, dirty = true, exporting = false;
   function frame(now) {
     if (banner) {
       if (playing) lastT = ((now - t0) / 1000 / S.seconds) % 1;
       // only redraw when the banner's own frame changes (25 fps instead of the screen's 60–120)
       const fi = Math.floor(lastT * S.fps * S.seconds);
-      if (fi !== lastFrame || !playing) { lastFrame = fi; try { banner.render(canvas, lastT); } catch (e) { console.error(e); } }
+      if (exporting) { /* give the export every bit of CPU */ }
+      else if (fi !== lastFrame || dirty) { lastFrame = fi; dirty = false; try { banner.render(canvas, lastT); } catch (e) { console.error(e); } }
     }
     requestAnimationFrame(frame);
   }
@@ -383,15 +386,18 @@
   const progress = p => { const el = $('prog'); el.style.display = p == null ? 'none' : ''; if (p != null) el.firstElementChild.style.width = `${Math.round(p * 100)}%`; };
   const download = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); };
   const slug = t => (t || 'banner').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'banner';
-  const busy = on => ['dlgif', 'dlpng', 'dlwebm', 'dlset'].forEach(id => $(id).disabled = on);
+  const busy = on => { exporting = on; dirty = true; ['dlgif', 'dlpng', 'dlwebm', 'dlset'].forEach(id => $(id).disabled = on); };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const pause = () => { playing = false; $('play').textContent = '▶ Play'; };
   const resume = () => { playing = true; t0 = performance.now(); $('play').textContent = '⏸ Pause'; };
 
+  let quality = 'best';
+  $('qualitySeg').querySelectorAll('button').forEach(b => b.onclick = () => { quality = b.dataset.v; $('qualitySeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); });
   async function renderGif(settings, onProgress) {
-    const b = new Banner(settings, { scale: 2 }); const frames = Math.round(settings.fps * settings.seconds);
+    const fast = quality === 'fast', ultra = quality === 'ultra';
+    const b = new Banner(settings, { scale: fast ? 1 : ultra ? 3 : 2 }); const frames = Math.round(settings.fps * settings.seconds);
     const off = document.createElement('canvas'); off.width = settings.width; off.height = settings.height;
-    const enc = new GifEncoder(settings.width, settings.height, { colors: 255, dither: $('dither').checked, delayMs: 1000 / settings.fps });
+    const enc = new GifEncoder(settings.width, settings.height, { colors: fast ? 128 : 255, dither: $('dither').checked && !fast, delayMs: 1000 / settings.fps, refine: ultra ? 2 : 0, ditherStrength: ultra ? 0.85 : 0.6, sampleEvery: ultra ? 2 : 3 });
     for (let i = 0; i < frames; i++) { b.render(off, i / frames); enc.addFrame(off.getContext('2d').getImageData(0, 0, settings.width, settings.height)); if (i % 4 === 0) { onProgress?.(i / frames * 0.5); await sleep(0); } }
     await sleep(0);
     return enc.finish(p => onProgress?.(0.5 + p * 0.5));
@@ -437,8 +443,9 @@
   $('dlset').onclick = async () => {
     const lines = $('setlist').value.split('\n').map(l => l.trim()).filter(Boolean);
     if (!lines.length) return say('Type one banner per line in the set box first.');
-    busy(true); pause(); const files = [];
+    busy(true); pause(); const files = []; const started = performance.now();
     for (let i = 0; i < lines.length; i++) {
+      if (i) { const per = (performance.now() - started) / i, left = Math.round(per * (lines.length - i) / 1000); $('setstatus').textContent = `about ${left >= 60 ? Math.ceil(left / 60) + ' min' : left + ' s'} left`; await sleep(0); }
       const [text, sub = ''] = lines[i].split('|').map(x => x.trim());
       $('setstatus').textContent = `${i + 1} / ${lines.length}: ${text}`; say(`Rendering “${text}”…`);
       const blob = await renderGif({ ...S, text, sub }, p => progress((i + p) / lines.length));
