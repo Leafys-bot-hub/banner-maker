@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leaf Banner Maker</title>
+<meta name="description" content="Make animated Discord banner GIFs: 3D lettering, leaves, sunlight. Pick colours, fonts and size, then download.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Bangers&family=Bebas+Neue&family=Black+Ops+One&family=Bungee&family=Changa+One&family=Cinzel:wght@900&family=Cinzel+Decorative:wght@900&family=Grenze+Gotisch:wght@900&family=MedievalSharp&family=Metamorphous&family=Orbitron:wght@900&family=Pirata+One&family=Russo+One&family=Rye&family=Uncial+Antiqua&family=Almendra+Display&family=Fraunces:opsz,wght@9..144,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{--paper:#F4F1EA;--card:#FFFDF8;--ink:#2A2824;--muted:#6B665C;--faint:#A39D92;--line:#E6E1D6;--accent:#5B8C6A;--accent-soft:#E3EEE6;--clay:#B97A56;--radius:14px;--serif:"Fraunces",Georgia,serif;--sans:"Inter",system-ui,sans-serif}
+  @media (prefers-color-scheme:dark){:root{--paper:#1B1C19;--card:#24261F;--ink:#ECE8DF;--muted:#A8A396;--faint:#6E6A60;--line:#34362E;--accent:#8DBB9A;--accent-soft:#2C3A30}}
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.5 var(--sans);color:var(--ink);background:radial-gradient(900px 500px at 85% -10%,color-mix(in srgb,var(--accent) 10%,transparent),transparent 70%),var(--paper);min-height:100vh}
+  h1,h2,h3{font-family:var(--serif);font-weight:500;margin:0}
+  a{color:var(--accent)}
+  button,input,select{font:inherit;color:inherit}
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+  .top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 28px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--card) 70%,transparent);backdrop-filter:blur(12px);position:sticky;top:0;z-index:5}
+  .top h1{font-size:22px;display:flex;align-items:center;gap:10px}
+  .top h1 svg{width:26px;height:26px}
+  .top small{color:var(--muted);font-weight:400}
+  .layout{display:grid;grid-template-columns:360px 1fr;gap:22px;padding:22px 28px;max-width:1500px;margin:0 auto}
+  @media (max-width:980px){.layout{grid-template-columns:1fr}.preview-wrap{position:static!important}}
+</style>
+<header class="top">
+  <h1><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20c6-1 12-7 16-16-9 2-15 8-16 16z"/><path d="M4 20c3-5 7-9 12-12"/></svg>Leaf Banner Maker <small>animated GIF headers for Discord</small></h1>
+  <nav style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="btn" data-preset="INFORMATION">Information</button><button class="btn" data-preset="RULES">Rules</button><button class="btn" data-preset="SUPPORT">Support</button><button class="btn" data-preset="WELCOME">Welcome</button>
+  </nav>
+</header>
+
+<style>
+  .panel{display:flex;flex-direction:column;gap:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;box-shadow:0 1px 2px rgba(0,0,0,.03),0 10px 30px -18px rgba(0,0,0,.18)}
+  .card h3{font-size:16px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center}
+  .card h3 .hint{font:12px var(--sans);color:var(--faint)}
+  .field{display:grid;grid-template-columns:118px 1fr auto;align-items:center;gap:10px;margin:8px 0}
+  .field label{color:var(--muted);font-size:13px}
+  .field .val{font-variant-numeric:tabular-nums;color:var(--faint);font-size:12px;min-width:34px;text-align:right}
+  input[type=text],select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--paper);outline:none}
+  input[type=text]:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  input[type=color]{width:34px;height:28px;border:1px solid var(--line);border-radius:8px;padding:2px;background:var(--paper)}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .chip{padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:var(--paper);cursor:pointer;font-size:12.5px;display:flex;align-items:center;gap:7px}
+  .chip.on{border-color:var(--accent);background:var(--accent-soft)}
+  .chip i{width:14px;height:14px;border-radius:50%;display:inline-block;border:1px solid rgba(0,0,0,.15)}
+  .switch{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13px;color:var(--ink);margin:7px 0}
+  .switch input{display:none}
+  .switch span{width:34px;height:20px;border-radius:999px;background:var(--line);position:relative;transition:background .25s;flex:none}
+  .switch span::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .3s cubic-bezier(.34,1.45,.64,1);box-shadow:0 1px 3px rgba(0,0,0,.2)}
+  .switch input:checked+span{background:var(--accent)}
+  .switch input:checked+span::after{transform:translateX(14px)}
+  .btn{padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer;transition:transform .15s,border-color .2s,background .2s}
+  .btn:hover{border-color:var(--accent)}
+  .btn:active{transform:scale(.97)}
+  .btn.solid{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+  .btn.solid:hover{opacity:.9}
+  .btn:disabled{opacity:.5;cursor:default}
+  .help{font-size:12px;color:var(--faint);margin:4px 0 0}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+</style>
+
+<div class="layout">
+<aside class="panel">
+  <div class="card">
+    <h3>Text <span class="hint">what the banner says</span></h3>
+    <div class="field" style="grid-template-columns:1fr"><input type="text" id="text" maxlength="24" placeholder="INFORMATION"></div>
+    <div class="field"><label>Font</label><select id="font"></select><input type="file" id="fontfile" accept=".ttf,.otf,.woff,.woff2" hidden><button class="btn" style="padding:6px 10px" id="fontbtn" title="Use your own font file">Upload</button></div>
+    <div class="field"><label>Size</label><input type="range" id="fontSize" min="36" max="110" step="1"><span class="val" data-for="fontSize"></span></div>
+    <div class="field"><label>Width</label><input type="range" id="stretch" min="0.8" max="1.8" step="0.02"><span class="val" data-for="stretch"></span></div>
+    <div class="field"><label>Spacing</label><input type="range" id="spacing" min="0" max="30" step="1"><span class="val" data-for="spacing"></span></div>
+    <div class="field"><label>Slant</label><input type="range" id="slant" min="-0.25" max="0.35" step="0.01"><span class="val" data-for="slant"></span></div>
+    <div class="field"><label>Shift</label><input type="range" id="textX" min="-200" max="300" step="2"><span class="val" data-for="textX"></span></div>
+  </div>
+
+  <div class="card">
+    <h3>Lettering <span class="hint">metal and depth</span></h3>
+    <div class="row" id="metals"></div>
+    <div class="field" id="customRow" style="display:none"><label>Custom</label><div class="row"><input type="color" id="c0"> <input type="color" id="c1"></div><span class="val">light · dark</span></div>
+    <div class="field"><label>Depth</label><input type="range" id="depth" min="0" max="14" step="1"><span class="val" data-for="depth"></span></div>
+    <div class="field"><label>Bevel</label><input type="range" id="bevel" min="0" max="5" step="0.1"><span class="val" data-for="bevel"></span></div>
+    <label class="switch"><input type="checkbox" id="sheen"><span></span>Light sweep across the letters</label>
+    <label class="switch"><input type="checkbox" id="outline"><span></span>Dark outline</label>
+  </div>
+
+  <div class="card">
+    <h3>Scene <span class="hint">background and sun</span></h3>
+    <div class="field"><label>Background hue</label><input type="range" id="bgHue" min="0" max="360" step="1"><span class="val" data-for="bgHue"></span></div>
+    <div class="field"><label>Saturation</label><input type="range" id="bgSat" min="0" max="100" step="1"><span class="val" data-for="bgSat"></span></div>
+    <div class="field"><label>Brightness</label><input type="range" id="bgLight" min="3" max="35" step="1"><span class="val" data-for="bgLight"></span></div>
+    <div class="field"><label>Vignette</label><input type="range" id="vignette" min="0" max="1" step="0.05"><span class="val" data-for="vignette"></span></div>
+    <label class="switch"><input type="checkbox" id="dapple"><span></span>Moving dappled light</label>
+    <label class="switch"><input type="checkbox" id="bokeh"><span></span>Soft bokeh lights</label>
+    <label class="switch"><input type="checkbox" id="sun"><span></span>Sun glare</label>
+    <div class="field"><label>Sun side</label><select id="sunSide"><option value="right">Right</option><option value="left">Left</option></select><input type="color" id="sunColor"></div>
+    <div class="field"><label>Sun strength</label><input type="range" id="sunStrength" min="0.2" max="2" step="0.1"><span class="val" data-for="sunStrength"></span></div>
+  </div>
+
+  <div class="card">
+    <h3>Leaves <span class="hint">the main theme</span></h3>
+    <div class="field"><label>Leaf hue</label><input type="range" id="leafHue" min="0" max="360" step="1"><span class="val" data-for="leafHue"></span></div>
+    <div class="field"><label>Saturation</label><input type="range" id="leafSat" min="10" max="100" step="1"><span class="val" data-for="leafSat"></span></div>
+    <div class="field"><label>Which side</label><select id="side"><option value="left">Left</option><option value="right">Right</option><option value="both">Both</option></select><span></span></div>
+    <label class="switch"><input type="checkbox" id="branch"><span></span>Big branch from the top</label>
+    <label class="switch"><input type="checkbox" id="branch2"><span></span>Small branch at the bottom</label>
+    <div class="field"><label>Loose leaves</label><input type="range" id="loose" min="0" max="20" step="1"><span class="val" data-for="loose"></span></div>
+    <div class="field"><label>Wind</label><input type="range" id="wind" min="0" max="2.5" step="0.1"><span class="val" data-for="wind"></span></div>
+    <div class="field"><label>Variation</label><input type="range" id="seed" min="1" max="60" step="1"><span class="val" data-for="seed"></span></div>
+  </div>
+
+  <div class="card">
+    <h3>Output <span class="hint">size and timing</span></h3>
+    <div class="two">
+      <div class="field" style="grid-template-columns:50px 1fr"><label>Width</label><input type="text" id="width" inputmode="numeric"></div>
+      <div class="field" style="grid-template-columns:50px 1fr"><label>Height</label><input type="text" id="height" inputmode="numeric"></div>
+    </div>
+    <div class="field"><label>Loop length</label><input type="range" id="seconds" min="1.2" max="5" step="0.2"><span class="val" data-for="seconds">s</span></div>
+    <div class="field"><label>Frame rate</label><input type="range" id="fps" min="10" max="30" step="1"><span class="val" data-for="fps"></span></div>
+    <label class="switch"><input type="checkbox" id="dither" checked><span></span>Dither the GIF (smoother gradients, bigger file)</label>
+    <p class="help">Discord shows banners at up to 900 px wide. 900 × 120 is the classic header size.</p>
+  </div>
+</aside>
+
+<style>
+  .preview-wrap{position:sticky;top:86px;align-self:start;display:flex;flex-direction:column;gap:14px}
+  .stage{background:#313338;border-radius:var(--radius);padding:26px;border:1px solid var(--line);display:flex;flex-direction:column;gap:14px;align-items:center;overflow:auto}
+  .stage canvas{max-width:100%;height:auto;border-radius:6px;box-shadow:0 20px 50px -20px rgba(0,0,0,.8)}
+  .stage .dc{width:100%;max-width:900px;display:flex;gap:12px;align-items:flex-start;color:#dbdee1;font-size:13px}
+  .stage .dc .av{width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#5B8C6A,#2b4a36);flex:none}
+  .stage .dc b{color:#fff;font-weight:600;margin-right:6px}
+  .stage .dc em{font-style:normal;background:#5865F2;color:#fff;font-size:10px;padding:1px 5px;border-radius:4px;vertical-align:1px}
+  .stage .dc small{color:#949ba4;margin-left:8px}
+  .actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .progress{height:6px;border-radius:99px;background:var(--line);overflow:hidden;flex:1;min-width:120px;display:none}
+  .progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+  .status{color:var(--muted);font-size:13px}
+  .note{color:var(--faint);font-size:12.5px}
+</style>
+<main class="preview-wrap">
+  <div class="stage">
+    <div class="dc"><div class="av"></div><div><b>Preview</b><small>Today at 12:00</small><div style="color:#949ba4;margin-top:2px">Here's how it will look in a channel:</div></div></div>
+    <canvas id="preview" width="900" height="120"></canvas>
+  </div>
+  <div class="card">
+    <div class="actions">
+      <button class="btn" id="play">⏸ Pause</button>
+      <button class="btn solid" id="dlgif">Download GIF</button>
+      <button class="btn" id="dlpng">PNG of this frame</button>
+      <button class="btn" id="dlwebm">WebM video</button>
+      <button class="btn" id="share">Copy settings link</button>
+      <button class="btn" id="reset">Reset</button>
+      <div class="progress" id="prog"><i></i></div>
+    </div>
+    <p class="status" id="status">Ready. Change anything on the left and the preview updates live.</p>
+    <p class="note">Everything runs in your browser; nothing is uploaded. GIFs are limited to 256 colours per frame, so the WebM is always cleaner if you only need it on Discord (it plays inline too).</p>
+  </div>
+</main>
+</div>
+
+<script src="gifenc.js"></script>
+<script src="banner.js"></script>
+<script>
+(() => {
+  const { Banner, DEFAULTS, METALS } = LeafBanner;
+  const $ = id => document.getElementById(id);
+  const FONTS = ['Anton', 'Archivo Black', 'Cinzel', 'Cinzel Decorative', 'MedievalSharp', 'Uncial Antiqua', 'Metamorphous', 'Pirata One', 'Almendra Display', 'Grenze Gotisch', 'Rye', 'Bangers', 'Russo One', 'Black Ops One', 'Bungee', 'Changa One', 'Orbitron', 'Bebas Neue', 'Impact'];
+  const THEMES = {
+    INFORMATION: {}, RULES: { metal: 'gold' }, SUPPORT: { metal: 'silver', bgHue: 150 }, WELCOME: { metal: 'gold', leafHue: 100 },
+  };
+  let S = load() || { ...DEFAULTS };
+  let banner, playing = true, t0 = performance.now(), lastT = 0, rebuildTimer = null;
+
+  // ---------- controls ----------
+  const fontSel = $('font');
+  FONTS.forEach(f => { const o = document.createElement('option'); o.value = f; o.textContent = f; o.style.fontFamily = `"${f}"`; fontSel.append(o); });
+  const metals = $('metals');
+  [...Object.keys(METALS), 'custom'].forEach(k => {
+    const b = document.createElement('button'); b.className = 'chip'; b.dataset.metal = k;
+    const sw = k === 'custom' ? 'conic-gradient(red,yellow,lime,cyan,blue,magenta,red)' : `linear-gradient(${METALS[k][0]},${METALS[k][2]})`;
+    b.innerHTML = `<i style="background:${sw}"></i>${k[0].toUpperCase() + k.slice(1)}`;
+    b.onclick = () => { S.metal = k; sync(); rebuild(true); };
+    metals.append(b);
+  });
+  const ids = ['text', 'font', 'fontSize', 'stretch', 'spacing', 'slant', 'textX', 'depth', 'bevel', 'sheen', 'outline', 'bgHue', 'bgSat', 'bgLight', 'vignette', 'dapple', 'bokeh', 'sun', 'sunSide', 'sunColor', 'sunStrength', 'leafHue', 'leafSat', 'side', 'branch', 'branch2', 'loose', 'wind', 'seed', 'width', 'height', 'seconds', 'fps'];
+  const textOnly = new Set(['text', 'font', 'fontSize', 'stretch', 'spacing', 'slant', 'textX', 'depth', 'bevel', 'outline', 'metal', 'sunSide', 'sun']);
+  function sync() {
+    for (const id of ids) {
+      const el = $(id); if (!el) continue;
+      if (el.type === 'checkbox') el.checked = Boolean(S[id]); else el.value = S[id];
+      const v = document.querySelector(`.val[data-for="${id}"]`); if (v) v.textContent = S[id] + (id === 'seconds' ? 's' : '');
+    }
+    $('c0').value = S.custom[0]; $('c1').value = S.custom[1];
+    $('customRow').style.display = S.metal === 'custom' ? '' : 'none';
+    metals.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.metal === S.metal));
+  }
+  for (const id of ids) {
+    const el = $(id); if (!el) continue;
+    el.addEventListener('input', () => {
+      let v = el.type === 'checkbox' ? el.checked : el.value;
+      if (el.type === 'range' || id === 'width' || id === 'height') v = Number(v);
+      if (id === 'width') v = Math.min(1600, Math.max(200, v || 900));
+      if (id === 'height') v = Math.min(400, Math.max(60, v || 120));
+      S[id] = v;
+      const sv = document.querySelector(`.val[data-for="${id}"]`); if (sv) sv.textContent = v + (id === 'seconds' ? 's' : '');
+      if (id === 'font') loadFont(v).then(() => rebuild(true));
+      else if (id === 'width' || id === 'height') rebuild(false, true);
+      else rebuild(textOnly.has(id));
+    });
+  }
+  $('c0').oninput = e => { S.custom[0] = e.target.value; rebuild(true); };
+  $('c1').oninput = e => { S.custom[1] = e.target.value; rebuild(true); };
+  $('fontbtn').onclick = () => $('fontfile').click();
+  $('fontfile').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    const name = 'Custom ' + f.name.replace(/\.[^.]+$/, '');
+    const face = new FontFace(name, await f.arrayBuffer()); await face.load(); document.fonts.add(face);
+    if (![...fontSel.options].some(o => o.value === name)) { const o = document.createElement('option'); o.value = name; o.textContent = name; fontSel.prepend(o); }
+    S.font = name; sync(); rebuild(true); say(`Using your font “${f.name}”.`);
+  };
+  document.querySelectorAll('[data-preset]').forEach(b => b.onclick = () => { S.text = b.dataset.preset; Object.assign(S, THEMES[b.dataset.preset]); sync(); rebuild(false); });
+  $('reset').onclick = () => { S = { ...DEFAULTS, custom: [...DEFAULTS.custom] }; sync(); rebuild(false, true); location.hash = ''; };
+
+  // ---------- rendering ----------
+  const canvas = $('preview');
+  async function loadFont(name) {
+    try { await document.fonts.load(`72px "${name}"`); } catch {}
+  }
+  function rebuild(textOnlyChange = false, resize = false) {
+    clearTimeout(rebuildTimer);
+    rebuildTimer = setTimeout(() => {
+      if (resize) { canvas.width = S.width; canvas.height = S.height; }
+      banner = new Banner(S);
+      save();
+    }, textOnlyChange ? 60 : 20);
+  }
+  function frame(now) {
+    if (banner) {
+      if (playing) lastT = ((now - t0) / 1000 / S.seconds) % 1;
+      try { banner.render(canvas, lastT); } catch (e) { console.error(e); }
+    }
+    requestAnimationFrame(frame);
+  }
+  $('play').onclick = () => { playing = !playing; if (playing) t0 = performance.now() - lastT * S.seconds * 1000; $('play').textContent = playing ? '⏸ Pause' : '▶ Play'; };
+
+  // ---------- export ----------
+  const say = m => { $('status').textContent = m; };
+  const progress = p => { const el = $('prog'); el.style.display = p == null ? 'none' : ''; if (p != null) el.firstElementChild.style.width = `${Math.round(p * 100)}%`; };
+  const download = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); };
+  const fileName = ext => `${(S.text || 'banner').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-banner.${ext}`;
+  const busy = on => ['dlgif', 'dlpng', 'dlwebm'].forEach(id => $(id).disabled = on);
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  $('dlpng').onclick = () => canvas.toBlob(b => download(b, fileName('png')), 'image/png');
+
+  $('dlgif').onclick = async () => {
+    busy(true); playing = false; $('play').textContent = '▶ Play';
+    const frames = Math.round(S.fps * S.seconds);
+    const off = document.createElement('canvas'); off.width = S.width; off.height = S.height;
+    const enc = new GifEncoder(S.width, S.height, { colors: 255, dither: $('dither').checked, delayMs: 1000 / S.fps });
+    say(`Drawing ${frames} frames…`); progress(0);
+    for (let i = 0; i < frames; i++) {
+      banner.render(off, i / frames);
+      enc.addFrame(off.getContext('2d').getImageData(0, 0, S.width, S.height));
+      if (i % 5 === 0) { progress(i / frames * 0.5); await sleep(0); }
+    }
+    say('Encoding GIF…');
+    await sleep(10);
+    const blob = enc.finish(p => { if (Math.round(p * 20) !== Math.round((p - 1 / frames) * 20)) progress(0.5 + p * 0.5); });
+    download(blob, fileName('gif'));
+    say(`Done — ${(blob.size / 1024 / 1024).toFixed(2)} MB, ${frames} frames at ${S.fps} fps.`); progress(null);
+    busy(false); playing = true; t0 = performance.now(); $('play').textContent = '⏸ Pause';
+  };
+
+  $('dlwebm').onclick = async () => {
+    if (!('MediaRecorder' in window)) return say('Your browser can’t record video — try Chrome or Firefox.');
+    busy(true); playing = false; $('play').textContent = '▶ Play';
+    const off = document.createElement('canvas'); off.width = S.width; off.height = S.height;
+    const stream = off.captureStream(0); const track = stream.getVideoTracks()[0];
+    const mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m)) || '';
+    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6_000_000 });
+    const chunks = []; rec.ondataavailable = e => chunks.push(e.data);
+    const done = new Promise(r => rec.onstop = r);
+    rec.start();
+    const frames = Math.round(S.fps * S.seconds) * 2; // two loops so the file loops cleanly
+    say('Recording video…'); progress(0);
+    for (let i = 0; i < frames; i++) {
+      banner.render(off, (i / (frames / 2)) % 1);
+      if (track.requestFrame) track.requestFrame();
+      progress(i / frames); await sleep(1000 / S.fps);
+    }
+    rec.stop(); await done;
+    const blob = new Blob(chunks, { type: 'video/webm' });
+    download(blob, fileName('webm'));
+    say(`Done — ${(blob.size / 1024 / 1024).toFixed(2)} MB WebM.`); progress(null);
+    busy(false); playing = true; t0 = performance.now(); $('play').textContent = '⏸ Pause';
+  };
+
+  // ---------- share / remember ----------
+  function save() {
+    try { localStorage.setItem('leafbanner', JSON.stringify(S)); } catch {}
+  }
+  function load() {
+    try {
+      if (location.hash.length > 2) return { ...DEFAULTS, ...JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(1))))) };
+      const s = localStorage.getItem('leafbanner'); if (s) return { ...DEFAULTS, ...JSON.parse(s) };
+    } catch {}
+    return null;
+  }
+  $('share').onclick = async () => {
+    const diff = {}; for (const k in S) if (JSON.stringify(S[k]) !== JSON.stringify(DEFAULTS[k])) diff[k] = S[k];
+    const url = `${location.origin}${location.pathname}#${btoa(unescape(encodeURIComponent(JSON.stringify(diff))))}`;
+    try { await navigator.clipboard.writeText(url); say('Link copied — anyone who opens it gets these exact settings.'); }
+    catch { prompt('Copy this link:', url); }
+  };
+
+  // ---------- go ----------
+  sync();
+  canvas.width = S.width; canvas.height = S.height;
+  banner = new Banner(S);
+  requestAnimationFrame(frame);
+  loadFont(S.font).then(() => rebuild(true));
+  document.fonts.addEventListener?.('loadingdone', () => rebuild(true));
+})();
+</script>
+</body>
+</html>
